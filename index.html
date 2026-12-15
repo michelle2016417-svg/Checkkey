@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#121410" />
+<meta name="description" content="Who can actually read your phone backup." />
+<link rel="icon" href="data:," />
+<title>Who Holds the Key</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#121410; --surface:#1c2118; --surface-2:#242a20;
+    --fg:#f3f0e6; --muted:#a39e90; --line:#343b2e;
+    --sealed:#c6e07a; --sealed-ink:#1a220c;
+    --exposed:#e7a15a; --exposed-ink:#2a1608;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg);color:var(--fg)}
+  body{
+    margin:0; min-height:100dvh; background:var(--bg); color:var(--fg);
+    font-family:"Outfit",ui-sans-serif,system-ui,sans-serif; line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button{font:inherit;cursor:pointer}
+  button:focus-visible{outline:2px solid var(--sealed);outline-offset:2px}
+  h1,h2,.serif{font-family:"Newsreader",ui-serif,Georgia,serif;font-weight:500}
+  main{margin:0 auto;width:100%;max-width:48rem;padding:2.5rem 1.25rem 5rem}
+  @media(min-width:640px){main{padding-left:2rem;padding-right:2rem}}
+  header{margin-bottom:2.5rem}
+  .kicker{margin:0;font-size:.875rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  h1{margin:.5rem 0 0;font-size:2.25rem;line-height:1.1}
+  @media(min-width:640px){h1{font-size:3rem}}
+  .lede{margin:.75rem 0 0;max-width:36rem;color:var(--muted)}
+  .verdict{margin-bottom:2rem;border:1px solid var(--line);border-radius:1rem;padding:1.25rem}
+  .verdict .label{margin:0;font-size:.75rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;opacity:.7}
+  .verdict .line{margin:.25rem 0 0;font-size:1.5rem;line-height:1.35}
+  .tone-sealed{background:var(--sealed);color:var(--sealed-ink)}
+  .tone-exposed{background:var(--exposed);color:var(--exposed-ink)}
+  .tone-idle{background:var(--surface);color:var(--fg)}
+  .panels{display:flex;flex-direction:column;gap:1rem}
+  .panel{border:1px solid var(--line);border-radius:1rem;background:var(--surface);padding:1rem 1.25rem}
+  .panel h2{margin:0 0 .5rem;font-size:1.125rem}
+  .panel .rows > * + *{border-top:1px solid var(--line)}
+  .choice{padding:.75rem 0}
+  .choice p,.toggle-label{margin:0;font-size:.875rem;font-weight:500}
+  .choice p{margin-bottom:.5rem}
+  .options{display:flex;flex-wrap:wrap;gap:.5rem}
+  .option{min-height:2.75rem;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);padding:0 1rem;font-size:.875rem}
+  .option[aria-pressed="true"]{border-color:var(--sealed);background:var(--sealed);color:var(--sealed-ink)}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.75rem 0}
+  .hint{margin:.125rem 0 0;font-size:.75rem;color:var(--muted)}
+  .switch{position:relative;flex-shrink:0;width:3.5rem;height:2.25rem;border:0;background:transparent;padding:0}
+  .switch .track{position:absolute;left:0;top:50%;transform:translateY(-50%);width:3.5rem;height:2rem;border-radius:999px;background:var(--surface-2);transition:background-color .15s}
+  .switch .knob{position:absolute;left:.25rem;top:50%;transform:translateY(-50%);width:1.5rem;height:1.5rem;border-radius:999px;background:var(--fg);transition:transform .15s,background-color .15s}
+  .switch[aria-checked="true"] .track{background:var(--sealed)}
+  .switch[aria-checked="true"] .knob{transform:translate(1.5rem,-50%);background:var(--sealed-ink)}
+  .results{margin-top:2.5rem;display:flex;flex-direction:column;gap:1rem}
+  .results h2{margin:0;font-size:1.5rem}
+  .card{border:1px solid var(--line);border-radius:1rem;background:var(--surface);padding:1.25rem}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+  .card h3{margin:0;font-size:1.125rem;font-weight:500}
+  .mark{border-radius:999px;padding:.25rem .75rem;font-size:.75rem;font-weight:500;white-space:nowrap}
+  .mark-sealed{background:var(--sealed);color:var(--sealed-ink)}
+  .mark-exposed{background:var(--exposed);color:var(--exposed-ink)}
+  .mark-idle{background:var(--surface-2);color:var(--fg)}
+  dl{margin:1rem 0 0;display:flex;flex-direction:column;gap:.75rem;font-size:.875rem}
+  dt{font-weight:500}
+  dd{margin:.125rem 0 0;color:var(--muted)}
+  .footnote{margin:2rem 0 0;font-size:.75rem;line-height:1.6;color:var(--muted)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+var answers = {
+  phone: "both",
+  icloudBackup: true,
+  adp: false,
+  messagesInIcloud: true,
+  screenLock: true,
+  usesWhatsapp: true,
+  waDest: "google",
+  waLock: "off"
+};
+
+function verdicts(a) {
+  var rows = [];
+  var showIos = a.phone === "iphone" || a.phone === "both";
+  var showAnd = a.phone === "android" || a.phone === "both";
+
+  if (showIos) {
+    if (!a.icloudBackup) {
+      rows.push({ id:"ios", title:"iCloud Backup", tone:"idle",
+        holder:"There is no device backup in iCloud. Apple cannot hand one over because it does not have one.",
+        lose:"A lost or erased phone cannot be restored from iCloud. Anything only on the device is gone.",
+        fix:"Leave it off if you do not want Apple to hold a copy. Photos, Drive, and Mail are separate and are not covered by this switch." });
+    } else if (a.adp) {
+      rows.push({ id:"ios", title:"iCloud Backup", tone:"sealed",
+        holder:"You do. Advanced Data Protection keeps the backup key on your trusted devices. Apple cannot read the backup, including the Messages key inside it.",
+        lose:"Without a trusted device, a recovery contact, or your recovery key, nobody \u2014 including Apple \u2014 can restore it.",
+        fix:"Already the strong setting. Mail, Contacts, and Calendars stay readable by Apple even with this on. New UK Apple Accounts cannot turn this on." });
+    } else {
+      rows.push({ id:"ios", title:"iCloud Backup", tone:"exposed",
+        holder: a.messagesInIcloud
+          ? "Apple holds the backup keys. Because Messages in iCloud is on, that backup also contains the Messages encryption key, so message history is recoverable by Apple too."
+          : "Apple holds the backup keys. The copy is encrypted on their servers, but they can decrypt it.",
+        lose:"Signing in with the Apple Account on a new phone is enough to restore it. Forgetting the passcode does not lock Apple out.",
+        fix:"Settings \u2192 your name \u2192 iCloud \u2192 Advanced Data Protection. You will need a recovery contact or a recovery key first." });
+    }
+  }
+
+  if (showAnd) {
+    if (a.screenLock) {
+      rows.push({ id:"android", title:"Google Android backup", tone:"sealed",
+        holder:"You do, via the screen lock. On Android 9 and later the backup key is wrapped by your PIN, pattern, or password and stored in Google\u2019s Titan vault. The Google account password is not enough to open it.",
+        lose:"Forget the screen lock and this app-data backup cannot be decrypted. Google support cannot reset that key. Too many wrong guesses and the vault locks.",
+        fix:"Already the strong setting for app data. Google Photos, Drive, and Gmail in the same Google One quota are not end-to-end encrypted." });
+    } else {
+      rows.push({ id:"android", title:"Google Android backup", tone:"exposed",
+        holder:"Google holds the keys. Without a screen lock, the backup is only encrypted at rest on Google\u2019s side.",
+        lose:"Anyone who can get into the Google account can restore the backup. There is no second secret.",
+        fix:"Set a PIN, pattern, or password on the phone. Android 9 and later then binds the backup key to that secret." });
+    }
+  }
+
+  if (a.usesWhatsapp) {
+    if (a.waDest === "none") {
+      rows.push({ id:"wa", title:"WhatsApp backup", tone:"idle",
+        holder:"No cloud copy. Chats live on the phone. A local Android file is still encrypted, but there is nothing for Google or Apple to hand over.",
+        lose:"A dead phone with no backup means the chats are gone.",
+        fix:"Turn on a backup only if you also turn on end-to-end encrypted backup inside WhatsApp." });
+    } else if (a.waDest === "whatsapp" || a.waLock !== "off") {
+      var how = a.waDest === "whatsapp"
+        ? "WhatsApp\u2019s own cloud storage is end-to-end encrypted and that cannot be switched off."
+        : a.waLock === "key"
+          ? "The 64-digit key never leaves you. WhatsApp, Meta, Google, and Apple do not have a copy."
+          : a.waLock === "passkey"
+            ? "A passkey on this device unlocks the backup. The cloud provider stores ciphertext only."
+            : "A password unlocks a key kept in WhatsApp\u2019s hardware vault. The cloud provider stores ciphertext only. A short password is the remaining weak point.";
+      rows.push({ id:"wa", title:"WhatsApp backup", tone:"sealed", holder:how,
+        lose:"Lose the password, the 64-digit key, or the passkey and the backup is permanently unreadable. A new secret does not open the old file.",
+        fix: a.waLock === "password"
+          ? "If the password is short, switch to the 64-digit key and store it somewhere that is not this phone."
+          : "Keep the secret off the phone. Screenshotting the 64-digit key is the same as giving the key away." });
+    } else {
+      var where = a.waDest === "google" ? "Google" : "Apple";
+      rows.push({ id:"wa", title:"WhatsApp backup", tone:"exposed",
+        holder: where + " stores the backup under keys " + where + " can use. Chat end-to-end encryption stops at this copy.",
+        lose:"Access to that cloud account is enough to restore the chats. You do not need a separate WhatsApp secret.",
+        fix:"WhatsApp \u2192 Settings \u2192 Chats \u2192 Chat backup \u2192 End-to-end encrypted backup. Use a 64-digit key if you do not want the secret escrowed." });
+    }
+  }
+  return rows;
+}
+
+function summary(rows) {
+  if (rows.length === 0) return { tone:"idle", line:"Nothing selected. Turn on the copies you actually use." };
+  var exposed = rows.filter(function(r){return r.tone==="exposed";}).length;
+  var sealed = rows.filter(function(r){return r.tone==="sealed";}).length;
+  if (exposed === 0 && sealed > 0) return { tone:"sealed", line:"Every backup you have on is sealed. Losing the secret means losing the copy." };
+  if (exposed > 0 && sealed === 0) return { tone:"exposed", line: exposed === 1 ? "One backup can be read by the company that stores it." : exposed + " backups can be read by the company that stores them." };
+  if (exposed > 0) return { tone:"exposed", line: exposed + " open, " + sealed + " sealed. The open one is the one that matters." };
+  return { tone:"idle", line:"No cloud backup is turned on. Nothing to seize, and nothing to restore." };
+}
+
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+function choice(key, label, value, options){
+  var opts = options.map(function(o){
+    return '<button type="button" class="option" data-focus="'+key+'-'+o[0]+'" data-choice="'+key+'" data-value="'+o[0]+'" aria-pressed="'+(value===o[0])+'">'+esc(o[1])+'</button>';
+  }).join("");
+  return '<div class="choice"><p>'+esc(label)+'</p><div class="options">'+opts+'</div></div>';
+}
+function toggle(key, label, hint){
+  var on = answers[key];
+  return '<div class="toggle"><div><p class="toggle-label">'+esc(label)+'</p>'
+    + (hint ? '<p class="hint">'+esc(hint)+'</p>' : '')
+    + '</div><button type="button" class="switch" role="switch" aria-checked="'+on+'" aria-label="'+esc(label)+'" data-focus="'+key+'" data-toggle="'+key+'"><span class="track"></span><span class="knob"></span></button></div>';
+}
+
+function render(focusId){
+  var rows = verdicts(answers);
+  var head = summary(rows);
+  var showIos = answers.phone !== "android";
+  var showAnd = answers.phone !== "iphone";
+
+  var phoneRows = choice("phone","Which phone do you back up?",answers.phone,[["iphone","iPhone"],["android","Android"],["both","Both"]]);
+  if (showIos) {
+    phoneRows += toggle("icloudBackup","iCloud Backup is on","Settings \u2192 your name \u2192 iCloud \u2192 iCloud Backup");
+    if (answers.icloudBackup) {
+      phoneRows += toggle("adp","Advanced Data Protection is on","Same iCloud screen, further down. Off for most people.");
+      if (!answers.adp) phoneRows += toggle("messagesInIcloud","Messages in iCloud is on","Puts a copy of the Messages key into the backup while Advanced Data Protection is off.");
+    }
+  }
+  if (showAnd) phoneRows += toggle("screenLock","Android screen lock is set","PIN, pattern, or password. This is the backup secret on Android 9 and later.");
+
+  var waRows = toggle("usesWhatsapp","I use WhatsApp","");
+  if (answers.usesWhatsapp) {
+    waRows += choice("waDest","Where do chat backups go?",answers.waDest,[["none","Nowhere"],["google","Google"],["icloud","iCloud"],["whatsapp","WhatsApp cloud"]]);
+    if (answers.waDest !== "none" && answers.waDest !== "whatsapp") {
+      waRows += choice("waLock","End-to-end encrypted backup",answers.waLock,[["off","Off"],["password","Password"],["key","64-digit key"],["passkey","Passkey"]]);
+    }
+  }
+
+  var cards = rows.map(function(row){
+    var mark = row.tone==="sealed" ? "Sealed" : row.tone==="exposed" ? "Open" : "No copy";
+    return '<article class="card"><div class="card-head"><h3>'+esc(row.title)+'</h3>'
+      + '<span class="mark mark-'+row.tone+'">'+mark+'</span></div>'
+      + '<dl>'
+      + '<div><dt>Who can read it</dt><dd>'+esc(row.holder)+'</dd></div>'
+      + '<div><dt>If you lose the secret</dt><dd>'+esc(row.lose)+'</dd></div>'
+      + '<div><dt>What to change</dt><dd>'+esc(row.fix)+'</dd></div>'
+      + '</dl></article>';
+  }).join("");
+
+  document.getElementById("app").innerHTML =
+    '<header><p class="kicker">Backup custody</p><h1>Who holds the key</h1>'
+    + '<p class="lede">Answer what you actually have turned on. This does not connect to Apple, Google, or WhatsApp. It only tells you who can read each copy.</p></header>'
+    + '<section class="verdict tone-'+head.tone+'"><p class="label">Verdict</p><p class="serif line">'+esc(head.line)+'</p></section>'
+    + '<div class="panels">'
+    + '<section class="panel"><h2>Phone</h2><div class="rows">'+phoneRows+'</div></section>'
+    + '<section class="panel"><h2>WhatsApp</h2><div class="rows">'+waRows+'</div></section>'
+    + '</div>'
+    + '<section class="results"><h2>What that means</h2>'+cards+'</section>'
+    + '<p class="footnote">Covers device backups and WhatsApp\u2019s cloud copy. It does not cover mail, Google Photos, or iCloud Photos unless a row says so. Assumes a current phone: Android 9 or later, iOS 16.2 or later for Advanced Data Protection.</p>';
+
+  if (focusId) {
+    var el = document.querySelector('[data-focus="'+focusId+'"]');
+    if (el) el.focus({preventScroll:true});
+  }
+}
+
+document.getElementById("app").addEventListener("click", function(e){
+  var t = e.target.closest("[data-toggle],[data-choice]");
+  if (!t) return;
+  if (t.hasAttribute("data-toggle")) {
+    var k = t.getAttribute("data-toggle");
+    answers[k] = !answers[k];
+  } else {
+    answers[t.getAttribute("data-choice")] = t.getAttribute("data-value");
+  }
+  render(t.getAttribute("data-focus"));
+});
+
+render();
+</script>
+</body>
+</html>
